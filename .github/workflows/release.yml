@@ -4,6 +4,11 @@ on:
   push:
     tags:
       - 'v*'
+  workflow_dispatch:
+    inputs:
+      version:
+        description: 'Version to release, e.g. 1.7.228 (leading v optional)'
+        required: true
 
 jobs:
   build-and-release:
@@ -14,6 +19,21 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v1
+
+      - name: Resolve release tag
+        id: ver
+        run: |
+          if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
+            RAW="${{ github.event.inputs.version }}"
+            case "$RAW" in
+              v*) TAG="$RAW" ;;
+              *)  TAG="v$RAW" ;;
+            esac
+          else
+            TAG="${{ github.ref_name }}"
+          fi
+          echo "tag=$TAG" >> "$GITHUB_OUTPUT"
+          echo "Release tag: $TAG"
 
       - name: Setup JDK environment
         uses: actions/setup-java@v1
@@ -31,6 +51,10 @@ jobs:
       - name: Make Gradle executable
         run: chmod +x ./gradlew
 
+      - name: Prepare dist directory
+        run: mkdir -p dist
+
+      # --- Universal build ---
       - name: Build APK
         run: ./gradlew assembleRelease --stacktrace
 
@@ -46,29 +70,12 @@ jobs:
         env:
           BUILD_TOOLS_VERSION: "34.0.0"
 
-      - name: Create Release
-        id: create_release
-        uses: actions/create-release@v1
-        env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        with:
-          tag_name: ${{ github.ref }}
-          release_name: Release ${{ github.ref }}
+      - name: Stage universal APK
+        run: cp "${{ steps.sign_apk.outputs.signedReleaseFile }}" "dist/${{ github.event.repository.name }}-${{ steps.ver.outputs.tag }}.apk"
 
-      - name: Upload Release APK
-        uses: actions/upload-release-asset@v1.0.1
-        env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        with:
-          upload_url: ${{ steps.create_release.outputs.upload_url }}
-          asset_path: ${{ steps.sign_apk.outputs.signedReleaseFile }}
-          asset_name: ${{ github.event.repository.name }}-${{ github.ref_name }}.apk
-          asset_content_type: application/zip
-
-
+      # --- Mobile build ---
       - name: Set Mobile version
-        run: |
-          echo APP_LAYOUT=mobile >> local.properties
+        run: echo APP_LAYOUT=mobile >> local.properties
 
       - name: Build APK
         run: ./gradlew assembleRelease --stacktrace
@@ -85,20 +92,12 @@ jobs:
         env:
           BUILD_TOOLS_VERSION: "34.0.0"
 
-      - name: Upload Release APK
-        uses: actions/upload-release-asset@v1.0.1
-        env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        with:
-          upload_url: ${{ steps.create_release.outputs.upload_url }}
-          asset_path: ${{ steps.sign_apk_mobile.outputs.signedReleaseFile }}
-          asset_name: ${{ github.event.repository.name }}-${{ github.ref_name }}-only-mobile.apk
-          asset_content_type: application/zip
+      - name: Stage mobile APK
+        run: cp "${{ steps.sign_apk_mobile.outputs.signedReleaseFile }}" "dist/${{ github.event.repository.name }}-${{ steps.ver.outputs.tag }}-only-mobile.apk"
 
-
+      # --- TV build ---
       - name: Set TV version
-        run: |
-          echo APP_LAYOUT=tv >> local.properties
+        run: echo APP_LAYOUT=tv >> local.properties
 
       - name: Build APK
         run: ./gradlew assembleRelease --stacktrace
@@ -115,12 +114,13 @@ jobs:
         env:
           BUILD_TOOLS_VERSION: "34.0.0"
 
-      - name: Upload Release APK
-        uses: actions/upload-release-asset@v1.0.1
-        env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      - name: Stage TV APK
+        run: cp "${{ steps.sign_apk_tv.outputs.signedReleaseFile }}" "dist/${{ github.event.repository.name }}-${{ steps.ver.outputs.tag }}-only-tv.apk"
+
+      # --- Publish (creates the tag on manual runs; create-or-update) ---
+      - name: Publish release
+        uses: softprops/action-gh-release@v2
         with:
-          upload_url: ${{ steps.create_release.outputs.upload_url }}
-          asset_path: ${{ steps.sign_apk_tv.outputs.signedReleaseFile }}
-          asset_name: ${{ github.event.repository.name }}-${{ github.ref_name }}-only-tv.apk
-          asset_content_type: application/zip
+          tag_name: ${{ steps.ver.outputs.tag }}
+          name: Release ${{ steps.ver.outputs.tag }}
+          files: dist/*.apk
