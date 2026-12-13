@@ -14,6 +14,7 @@ import com.nitflex.app.utils.CacheUtils
 import com.nitflex.app.utils.DnsResolver
 import com.nitflex.app.utils.IsrgRootTrustProvider
 import com.nitflex.app.utils.ApiKeysPersistence
+import com.nitflex.app.utils.SubtitleStorage
 import com.nitflex.app.utils.UserPreferences
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -58,6 +59,8 @@ class NitflexApp : Application() {
             AniWorldProvider.initialize(appContext)
             ArtworkRepairScheduler.schedule(appContext, UserPreferences.currentProvider)
             CacheUtils.autoClearIfNeeded(appContext, thresholdMb = threshold)
+            // Clear last session's downloaded subtitles (stored in filesDir, not cache).
+            SubtitleStorage.init()
         }
     }
 
