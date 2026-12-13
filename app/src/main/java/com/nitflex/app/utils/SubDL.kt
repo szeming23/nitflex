@@ -44,11 +44,9 @@ object SubDL {
             while (entry != null) {
                 if (!entry.isDirectory) {
                     val name = File(entry.name).name
-                    val file = File("${zip.parent}${File.separator}$name")
-                    
-                    if (file.exists()) {
-                        file.delete()
-                    }
+                    // Write to persistent storage (filesDir), not the cache dir, so the file
+                    // is not wiped by cache-clearing (e.g. on memory pressure) while in use.
+                    val file = SubtitleStorage.newFile(name)
 
                     FileOutputStream(file).use { fileOutputStream ->
                         zipInputStream.copyTo(fileOutputStream)

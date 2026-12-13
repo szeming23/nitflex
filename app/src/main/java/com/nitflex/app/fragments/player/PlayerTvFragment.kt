@@ -1301,6 +1301,13 @@ class PlayerTvFragment : Fragment() {
                     super.onPlayerError(error)
                     Log.e("PlayerTvFragment", "onPlayerError: ", error)
 
+                    // A missing-file error can only come from the subtitle sidecar (video
+                    // sources are HTTP). Don't tear down a working stream / switch servers.
+                    if (error.errorCode == PlaybackException.ERROR_CODE_IO_FILE_NOT_FOUND) {
+                        Log.w("PlayerTvFragment", "Ignoring subtitle file-not-found error")
+                        return
+                    }
+
                     val nextServer = servers.getOrNull(servers.indexOf(currentServer) + 1)
                     if (nextServer != null) {
                         Log.i("PlayerTvFragment", "Playback failed, trying next server: ${nextServer.name}")

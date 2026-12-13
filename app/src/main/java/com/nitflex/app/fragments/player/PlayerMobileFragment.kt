@@ -1196,7 +1196,14 @@ class PlayerMobileFragment : Fragment() {
             override fun onPlayerError(error: PlaybackException) {
                 super.onPlayerError(error)
                 Log.e("PlayerMobileFragment", "onPlayerError: ", error)
-                
+
+                // A missing-file error can only come from the subtitle sidecar (video sources
+                // are HTTP). Don't tear down a working stream / switch servers because of it.
+                if (error.errorCode == PlaybackException.ERROR_CODE_IO_FILE_NOT_FOUND) {
+                    Log.w("PlayerMobileFragment", "Ignoring subtitle file-not-found error")
+                    return
+                }
+
                 val nextServer = servers.getOrNull(servers.indexOf(currentServer) + 1)
                 if (nextServer != null) {
                     Log.i("PlayerMobileFragment", "Playback failed, trying next server: ${nextServer.name}")

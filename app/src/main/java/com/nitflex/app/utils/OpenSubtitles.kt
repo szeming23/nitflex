@@ -34,11 +34,9 @@ object OpenSubtitles {
             FileOutputStream(zip).use { output -> input.copyTo(output) }
         }
 
-        val subtitleFile = File("${zip.parent}${File.separator}${subtitle.subFileName}")
-
-        if (subtitleFile.exists()) {
-            subtitleFile.delete()
-        }
+        // Write to persistent storage (filesDir), not the cache dir, so the file is not
+        // wiped by cache-clearing (e.g. on memory pressure) while it is still in use.
+        val subtitleFile = SubtitleStorage.newFile(subtitle.subFileName)
 
         FileInputStream(zip).use { fileInputStream ->
             GZIPInputStream(fileInputStream).use { gzipInputStream ->
