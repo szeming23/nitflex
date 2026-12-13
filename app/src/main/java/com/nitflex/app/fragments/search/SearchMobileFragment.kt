@@ -1,6 +1,8 @@
 package com.nitflex.app.fragments.search
 
 import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
 import android.text.Editable
 import android.text.TextWatcher
 import android.view.LayoutInflater
@@ -47,6 +49,12 @@ class SearchMobileFragment : Fragment() {
     private var appAdapter = AppAdapter()
 
     private lateinit var voiceHelper: VoiceRecognitionHelper
+
+    // Live "as-you-type" search: each keystroke schedules a search after a short
+    // debounce so results update while typing without firing a request per character.
+    private val searchDebounceHandler = Handler(Looper.getMainLooper())
+    private var searchDebounceRunnable: Runnable? = null
+    private val searchDebounceMs = 350L
 
     override fun onCreateView(
         inflater: LayoutInflater,
@@ -130,6 +138,7 @@ class SearchMobileFragment : Fragment() {
 
     override fun onDestroyView() {
         super.onDestroyView()
+        searchDebounceRunnable?.let { searchDebounceHandler.removeCallbacks(it) }
         voiceHelper.stopRecognition()
         _binding = null
     }
@@ -143,6 +152,8 @@ class SearchMobileFragment : Fragment() {
             // ========= LÓGICA DE BÚSQUEDA MODIFICADA =========
             setOnEditorActionListener { _, actionId, _ ->
                 if (actionId == EditorInfo.IME_ACTION_SEARCH) {
+                    // A pending live search would otherwise re-fire right after this one.
+                    searchDebounceRunnable?.let { searchDebounceHandler.removeCallbacks(it) }
                     val query = binding.etSearch.text.toString()
                     hideKeyboard()
 
@@ -165,11 +176,27 @@ class SearchMobileFragment : Fragment() {
 
             addTextChangedListener(object : TextWatcher {
                 override fun afterTextChanged(s: Editable?) {
-                    if(s.isNullOrBlank()){
-                                val isIptv = UserPreferences.currentProvider is IptvProvider
-        val hintStringRes = if (isIptv) R.string.search_input_hint_iptv else R.string.search_input_hint
-        binding.etSearch.hint = getString(hintStringRes)
+                    // Cancel any pending debounced search from the previous keystroke.
+                    searchDebounceRunnable?.let { searchDebounceHandler.removeCallbacks(it) }
+
+                    val query = s?.toString().orEmpty()
+
+                    if (query.isBlank()) {
+                        val isIptv = UserPreferences.currentProvider is IptvProvider
+                        val hintStringRes = if (isIptv) R.string.search_input_hint_iptv else R.string.search_input_hint
+                        binding.etSearch.hint = getString(hintStringRes)
+                        // Reset to the default (empty) results immediately.
+                        viewModel.search("")
+                        return
                     }
+
+                    // Live search updates the results as the user types. Global search stays
+                    // on the explicit keyboard action, since it hits many providers at once.
+                    searchDebounceRunnable = Runnable {
+                        if (!binding.swGlobalSearch.isChecked) {
+                            viewModel.search(query)
+                        }
+                    }.also { searchDebounceHandler.postDelayed(it, searchDebounceMs) }
                 }
                 override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) {}
                 override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) {}

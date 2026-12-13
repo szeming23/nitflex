@@ -11,8 +11,10 @@ import com.nitflex.app.providers.IptvProvider
 import com.nitflex.app.providers.Provider
 import com.nitflex.app.utils.ParentalControlUtils
 import com.nitflex.app.utils.UserPreferences
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.combine
@@ -107,21 +109,30 @@ class SearchViewModel(database: AppDatabase) : ViewModel() {
     var query = ""
     private var page = 1
 
+    // Tracks the in-flight search so a newer query (e.g. the next keystroke during
+    // live/as-you-type search) cancels the previous one instead of stacking requests.
+    private var searchJob: Job? = null
+
     init {
         search(query)
     }
 
-    fun search(query: String) = viewModelScope.launch(Dispatchers.IO) {
-        _state.emit(State.Searching)
+    fun search(query: String) {
+        searchJob?.cancel()
+        searchJob = viewModelScope.launch(Dispatchers.IO) {
+            _state.emit(State.Searching)
 
-        try {
-            val results = ParentalControlUtils.filterItems(UserPreferences.currentProvider!!.search(query))
-            this@SearchViewModel.query = query
-            page = 1
-            _state.emit(State.SuccessSearching(results, results.isNotEmpty()))
-        } catch (e: Exception) {
-            Log.e("SearchViewModel", "search: ", e)
-            _state.emit(State.FailedSearching(e))
+            try {
+                val results = ParentalControlUtils.filterItems(UserPreferences.currentProvider!!.search(query))
+                this@SearchViewModel.query = query
+                page = 1
+                _state.emit(State.SuccessSearching(results, results.isNotEmpty()))
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                Log.e("SearchViewModel", "search: ", e)
+                _state.emit(State.FailedSearching(e))
+            }
         }
     }
 
