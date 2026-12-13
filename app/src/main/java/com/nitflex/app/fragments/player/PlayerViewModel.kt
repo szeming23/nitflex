@@ -11,6 +11,7 @@ import com.nitflex.app.models.Video
 import com.nitflex.app.utils.CustomTabHelper
 import com.nitflex.app.utils.EpisodeManager
 import com.nitflex.app.utils.OpenSubtitles
+import com.nitflex.app.utils.SubtitleTitleStore
 import com.nitflex.app.utils.TmdbUtils
 import com.nitflex.app.utils.UserPreferences
 import com.nitflex.app.utils.format
@@ -336,6 +337,11 @@ class PlayerViewModel(
      * rather than localized ones. The TMDb lookup is skipped when TMDb is disabled.
      */
     private suspend fun subtitleSearchTitles(videoType: Video.Type): List<String> {
+        // A user-set custom subtitle search title (from the movie/show page) takes priority,
+        // for titles that the auto-derived names fail to match (special characters, localized
+        // names). The auto variants are still kept as a fallback.
+        val override = SubtitleTitleStore.get(SubtitleTitleStore.keyFor(videoType))
+
         val raw = when (videoType) {
             is Video.Type.Episode -> videoType.tvShow.title
             is Video.Type.Movie -> videoType.title
@@ -357,12 +363,13 @@ class PlayerViewModel(
         }.getOrNull()?.trim()
 
         return listOfNotNull(
+            override?.takeIf { it.isNotBlank() },
             raw.takeIf { it.isNotBlank() },
             normalized.takeIf { it.isNotBlank() && !it.equals(raw, ignoreCase = true) },
             englishTitle?.takeIf {
                 it.isNotBlank() && !it.equals(raw, ignoreCase = true) && !it.equals(normalized, ignoreCase = true)
             },
-        ).ifEmpty { listOf(raw) }
+        ).distinct().ifEmpty { listOf(raw) }
     }
 
     fun downloadSubtitle(subtitle: OpenSubtitles.Subtitle, isAuto: Boolean = false) = viewModelScope.launch(Dispatchers.IO) {

@@ -121,6 +121,8 @@ class ShowOptionsMobileDialog(
 
         binding.btnOptionShowFavorite.visibility = View.GONE
         binding.btnOptionShowRate.visibility = View.GONE
+        // The subtitle search title is set per show; it's offered on the show page instead.
+        binding.btnOptionShowSubtitleTitle.visibility = View.GONE
 
         binding.btnOptionShowWatched.apply {
             setOnClickListener {
@@ -348,6 +350,18 @@ class ShowOptionsMobileDialog(
             visibility = View.VISIBLE
         }
 
+        binding.btnOptionShowSubtitleTitle.apply {
+            setOnClickListener {
+                SubtitleTitleMobileDialog(
+                    context,
+                    SubtitleTitleStore.keyForMovie(freshMovie.id),
+                    freshMovie.title,
+                ).show()
+                hide()
+            }
+            visibility = View.VISIBLE
+        }
+
         binding.btnOptionProgramClear.apply {
             setOnClickListener {
                 checkProviderAndRun(freshMovie) {
@@ -423,6 +437,18 @@ class ShowOptionsMobileDialog(
                 checkProviderAndRun(freshTvShow) {
                     RateReviewMobileDialog(context, freshTvShow).show()
                 }
+                hide()
+            }
+            visibility = View.VISIBLE
+        }
+
+        binding.btnOptionShowSubtitleTitle.apply {
+            setOnClickListener {
+                SubtitleTitleMobileDialog(
+                    context,
+                    SubtitleTitleStore.keyForTvShow(freshTvShow.id),
+                    freshTvShow.title,
+                ).show()
                 hide()
             }
             visibility = View.VISIBLE

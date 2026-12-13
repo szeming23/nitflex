@@ -53,6 +53,15 @@
     <string name="rate_review_save">Save</string>
     <string name="rate_review_remove">Remove</string>
     <string name="option_show_rate">Rate / Review</string>
+    <string name="option_show_subtitle_title">Subtitle search title</string>
+
+    <string name="subtitle_title_dialog_title">Subtitle search title</string>
+    <string name="subtitle_title_hint">Title to search subtitles with</string>
+    <string name="subtitle_title_original">Original: %1$s</string>
+    <string name="subtitle_title_save">Save</string>
+    <string name="subtitle_title_reset">Reset to original</string>
+    <string name="subtitle_title_saved">Subtitle search title saved</string>
+    <string name="subtitle_title_reset_done">Reset to original title</string>
 
     <string name="watch_party_title">Watch Party</string>
     <string name="watch_party_name_hint">Your display name</string>
