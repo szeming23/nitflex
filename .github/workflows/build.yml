@@ -1,8 +1,14 @@
 name: Build Debug APK
 
-# Builds an installable debug APK and uploads it as a downloadable artifact.
-# Needs no signing secrets, so it works on its own. Run it from the Actions tab
-# with "Run workflow", then download the APK from the run's Artifacts section.
+# Builds an installable debug APK and publishes it to a GitHub Release so it can
+# be downloaded as a direct .apk (no zip). Needs no signing secrets. Run it from
+# the Actions tab with "Run workflow".
+#
+# The APK is attached to a single, reused PRERELEASE tagged "debug", giving a
+# stable direct link:
+#   https://github.com/<owner>/<repo>/releases/download/debug/Nitflex-debug.apk
+# It is a prerelease with a non-numeric tag, so the in-app updater ignores it
+# (never offered as an update) and it stays out of /releases/latest.
 on:
   workflow_dispatch:
 
@@ -10,6 +16,8 @@ jobs:
   build:
     name: Build Debug APK
     runs-on: ubuntu-latest
+    permissions:
+      contents: write
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -34,9 +42,17 @@ jobs:
       - name: Build debug APK
         run: ./gradlew assembleDebug --stacktrace
 
-      - name: Upload APK
-        uses: actions/upload-artifact@v4
+      - name: Stage APK under a fixed name
+        run: cp app/build/outputs/apk/debug/*.apk Nitflex-debug.apk
+
+      - name: Publish to the "debug" prerelease
+        uses: softprops/action-gh-release@v2
         with:
-          name: nitflex-debug-apk
-          path: app/build/outputs/apk/debug/*.apk
-          if-no-files-found: error
+          tag_name: debug
+          name: Debug build (latest)
+          prerelease: true
+          files: Nitflex-debug.apk
+          fail_on_unmatched_files: true
+          body: >-
+            Unsigned debug build for quick testing. Installs side-by-side with
+            the release app (package com.nitflex.app.debug). Not an auto-update.
