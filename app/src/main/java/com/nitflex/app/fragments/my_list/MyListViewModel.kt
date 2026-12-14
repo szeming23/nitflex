@@ -44,6 +44,12 @@ class MyListViewModel(private val database: AppDatabase) : ViewModel() {
             if (continueTvShowIds.isEmpty()) emptyList()
             else database.tvShowDao().getByIds(continueTvShowIds).first()
 
+        val finishedMovies = database.movieDao().getWatchedMovies().first()
+        val finishedTvShowIds = database.episodeDao().getFinishedTvShowIds().first()
+        val finishedTvShows =
+            if (finishedTvShowIds.isEmpty()) emptyList()
+            else database.tvShowDao().getByIds(finishedTvShowIds).first()
+
         val reviewedMovies = database.movieDao().getReviewed().first()
         val reviewedTvShows = database.tvShowDao().getReviewed().first()
 
@@ -55,6 +61,10 @@ class MyListViewModel(private val database: AppDatabase) : ViewModel() {
             addAll(watchingMovies)
             addAll(continueTvShows)
         }
+        val finished = buildList<AppAdapter.Item> {
+            addAll(finishedMovies)
+            addAll(finishedTvShows)
+        }
         val reviewed = buildList<AppAdapter.Item> {
             addAll(reviewedMovies)
             addAll(reviewedTvShows)
@@ -65,6 +75,7 @@ class MyListViewModel(private val database: AppDatabase) : ViewModel() {
                 listOf(
                     Category(Category.MY_LIST_WATCHLIST, watchlist),
                     Category(Category.MY_LIST_CONTINUE, continueWatching),
+                    Category(Category.MY_LIST_FINISHED, finished),
                     Category(Category.MY_LIST_REVIEWED, reviewed),
                 )
             )

@@ -40,9 +40,13 @@ import com.nitflex.app.providers.ProviderConfigUrl
 import com.nitflex.app.providers.ProviderPortalUrl
 import com.nitflex.app.providers.StreamingCommunityProvider
 import com.nitflex.app.providers.TmdbProvider
+import android.text.format.Formatter
 import com.nitflex.app.utils.AppLanguageManager
+import com.nitflex.app.utils.CacheUtils
 import com.nitflex.app.utils.DnsResolver
 import com.nitflex.app.utils.ProviderChangeNotifier
+import com.nitflex.app.utils.SubtitleTimingStore
+import com.nitflex.app.utils.SubtitleTitleStore
 import com.nitflex.app.utils.ThemeManager
 import com.nitflex.app.utils.UserDataCache
 import com.nitflex.app.utils.TMDb3
@@ -772,6 +776,102 @@ class SettingsMobileFragment : PreferenceFragmentCompat() {
         findPreference<Preference>("key_backup_import_db_mobile")?.setOnPreferenceClickListener {
             importDbBackupLauncher.launch(arrayOf("application/zip"))
             true
+        }
+
+        findPreference<Preference>("p_clear_cache")?.setOnPreferenceClickListener {
+            showClearCacheDialog()
+            true
+        }
+    }
+
+    private fun showClearCacheDialog() {
+        viewLifecycleOwner.lifecycleScope.launch {
+            val ctx = requireContext()
+            val (imgSize, tmpSize, subSize) = withContext(Dispatchers.IO) {
+                Triple(
+                    CacheUtils.imageCacheSize(ctx),
+                    CacheUtils.tempCacheSize(ctx),
+                    CacheUtils.subtitleFilesSize(),
+                )
+            }
+            val items = arrayOf(
+                getString(R.string.cache_category_images, Formatter.formatShortFileSize(ctx, imgSize)),
+                getString(R.string.cache_category_temp, Formatter.formatShortFileSize(ctx, tmpSize)),
+                getString(R.string.cache_category_subtitles, Formatter.formatShortFileSize(ctx, subSize)),
+            )
+            val checked = booleanArrayOf(false, false, false)
+            AlertDialog.Builder(ctx)
+                .setTitle(R.string.settings_clear_cache_dialog_title)
+                .setMultiChoiceItems(items, checked) { _, which, isChecked -> checked[which] = isChecked }
+                .setPositiveButton(R.string.settings_clear_cache_selected) { _, _ ->
+                    if (checked.none { it }) {
+                        Toast.makeText(ctx, R.string.settings_clear_cache_nothing, Toast.LENGTH_SHORT).show()
+                        return@setPositiveButton
+                    }
+                    // Run on the main thread: Glide.clearMemory and WebView creation both require it;
+                    // clearImageCache spawns its own background thread for the disk cache.
+                    if (checked[0]) CacheUtils.clearImageCache(ctx)
+                    if (checked[1]) CacheUtils.clearTempAndWebCache(ctx)
+                    if (checked[2]) CacheUtils.clearSubtitleFiles()
+                    Toast.makeText(ctx, R.string.settings_clear_cache_done, Toast.LENGTH_SHORT).show()
+                }
+                .setNeutralButton(R.string.settings_clear_cache_subtitle_settings) { _, _ ->
+                    showSubtitleSettingsClearDialog()
+                }
+                .setNegativeButton(android.R.string.cancel, null)
+                .show()
+        }
+    }
+
+    private fun showSubtitleSettingsClearDialog() {
+        viewLifecycleOwner.lifecycleScope.launch {
+            val ctx = requireContext()
+            val entries = withContext(Dispatchers.IO) {
+                val keys = (SubtitleTitleStore.allKeys() + SubtitleTimingStore.allKeys()).toList().sorted()
+                val db = AppDatabase.getInstance(ctx)
+                keys.map { key ->
+                    val title = when {
+                        key.startsWith("movie:") -> db.movieDao().getById(key.removePrefix("movie:"))?.title
+                        key.startsWith("tvshow:") -> db.tvShowDao().getById(key.removePrefix("tvshow:"))?.title
+                        else -> null
+                    }
+                    key to (title?.takeIf { it.isNotBlank() } ?: key)
+                }
+            }
+            if (entries.isEmpty()) {
+                Toast.makeText(ctx, R.string.subtitle_settings_empty, Toast.LENGTH_SHORT).show()
+                return@launch
+            }
+            val labels = entries.map { it.second }.toTypedArray()
+            val checked = BooleanArray(entries.size)
+            val dialog = AlertDialog.Builder(ctx)
+                .setTitle(R.string.subtitle_settings_dialog_title)
+                .setMultiChoiceItems(labels, checked) { _, which, isChecked -> checked[which] = isChecked }
+                .setPositiveButton(R.string.settings_clear_cache_selected) { _, _ ->
+                    val toClear = entries.filterIndexed { i, _ -> checked[i] }.map { it.first }
+                    if (toClear.isEmpty()) {
+                        Toast.makeText(ctx, R.string.settings_clear_cache_nothing, Toast.LENGTH_SHORT).show()
+                        return@setPositiveButton
+                    }
+                    toClear.forEach { key ->
+                        SubtitleTitleStore.clear(key)
+                        SubtitleTimingStore.clear(key)
+                    }
+                    Toast.makeText(ctx, R.string.subtitle_settings_cleared, Toast.LENGTH_SHORT).show()
+                }
+                .setNeutralButton(R.string.subtitle_settings_select_all, null)
+                .setNegativeButton(android.R.string.cancel, null)
+                .create()
+            // Neutral "Select all" should tick every row without dismissing the dialog.
+            dialog.setOnShowListener {
+                dialog.getButton(AlertDialog.BUTTON_NEUTRAL).setOnClickListener {
+                    for (i in checked.indices) {
+                        checked[i] = true
+                        dialog.listView.setItemChecked(i, true)
+                    }
+                }
+            }
+            dialog.show()
         }
     }
 

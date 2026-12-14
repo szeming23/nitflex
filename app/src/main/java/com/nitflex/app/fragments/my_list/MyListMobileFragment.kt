@@ -85,6 +85,7 @@ class MyListMobileFragment : Fragment() {
     private fun localizedName(category: Category): String = when (category.name) {
         Category.MY_LIST_WATCHLIST -> getString(R.string.my_list_watchlist)
         Category.MY_LIST_CONTINUE -> getString(R.string.my_list_continue)
+        Category.MY_LIST_FINISHED -> getString(R.string.my_list_finished)
         Category.MY_LIST_REVIEWED -> getString(R.string.my_list_reviewed)
         else -> category.name
     }

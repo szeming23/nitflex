@@ -402,6 +402,17 @@
                 android:summary="@string/backup_db_import_summary"
                 app:iconSpaceReserved="false" />
         </PreferenceCategory>
+
+        <PreferenceCategory
+            android:title="@string/settings_storage_category"
+            app:iconSpaceReserved="false">
+
+            <Preference
+                android:key="p_clear_cache"
+                android:title="@string/settings_clear_cache_title"
+                android:summary="@string/settings_clear_cache_summary"
+                app:iconSpaceReserved="false" />
+        </PreferenceCategory>
     </PreferenceScreen>
 
     <PreferenceCategory
