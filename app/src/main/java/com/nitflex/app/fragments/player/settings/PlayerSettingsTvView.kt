@@ -246,6 +246,11 @@ class PlayerSettingsTvView @JvmOverloads constructor(
                                     settingsView.hide()
                                 }
 
+                                Settings.Subtitle.SubtitleTiming -> {
+                                    settingsView.onSubtitleTimingClicked?.invoke()
+                                    settingsView.hide()
+                                }
+
                                 Settings.Subtitle.OpenSubtitles -> {
                                     settingsView.displaySettings(Setting.OPEN_SUBTITLES)
                                 }
@@ -501,6 +506,7 @@ class PlayerSettingsTvView @JvmOverloads constructor(
                         is Settings.Subtitle.None -> context.getString(R.string.player_settings_subtitles_off)
                         is Settings.Subtitle.TextTrackInformation -> item.label.ifEmpty { item.name }
                         Settings.Subtitle.LocalSubtitles -> context.getString(R.string.player_settings_local_subtitles_label)
+                        Settings.Subtitle.SubtitleTiming -> context.getString(R.string.player_settings_subtitle_timing_label)
                         Settings.Subtitle.OpenSubtitles -> context.getString(R.string.player_settings_open_subtitles_label)
                         Settings.Subtitle.SubDLSubtitles -> context.getString(R.string.player_settings_subdl_label)
                     }
@@ -723,6 +729,7 @@ class PlayerSettingsTvView @JvmOverloads constructor(
                         is Settings.Subtitle.None -> View.GONE
                         is Settings.Subtitle.TextTrackInformation -> View.GONE
                         Settings.Subtitle.LocalSubtitles -> View.VISIBLE
+                        Settings.Subtitle.SubtitleTiming -> View.VISIBLE
                         Settings.Subtitle.OpenSubtitles -> View.VISIBLE
                         Settings.Subtitle.SubDLSubtitles -> View.VISIBLE
                     }

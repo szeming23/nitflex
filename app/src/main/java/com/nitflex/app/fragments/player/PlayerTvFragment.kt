@@ -73,11 +73,15 @@ import com.nitflex.app.models.Video
 import com.nitflex.app.models.WatchItem
 import com.nitflex.app.providers.SerienStreamProvider
 import com.nitflex.app.ui.PlayerTvView
+import com.nitflex.app.ui.SubtitleTimingMobileDialog
 import com.nitflex.app.utils.DnsResolver
 import com.nitflex.app.utils.NetworkClient
 import com.nitflex.app.utils.EpisodeManager
 import com.nitflex.app.utils.MediaServer
 import com.nitflex.app.utils.PlayerGestureHelper
+import com.nitflex.app.utils.SubtitleStorage
+import com.nitflex.app.utils.SubtitleTimingShifter
+import com.nitflex.app.utils.SubtitleTimingStore
 import com.nitflex.app.utils.UserPreferences
 import com.nitflex.app.utils.UserDataCache
 import com.nitflex.app.utils.dp
@@ -91,6 +95,7 @@ import com.nitflex.app.utils.viewModelsFactory
 import kotlinx.coroutines.launch
 import okhttp3.OkHttpClient
 import okhttp3.internal.userAgent
+import java.io.File
 import java.util.Calendar
 import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Duration.Companion.seconds
@@ -153,6 +158,15 @@ class PlayerTvFragment : Fragment() {
 
     private var currentVideo: Video? = null
     private var currentServer: Video.Server? = null
+
+    // Active subtitle's original (unshifted) file, the uri actually loaded, and its label/language,
+    // so a timing change can re-apply the same track at a new per-title offset. See the mobile
+    // fragment for the full rationale.
+    private var activeSubtitleFile: File? = null
+    private var activeAppliedSubtitleUri: Uri? = null
+    private var activeSubtitleLabel: String? = null
+    private var activeSubtitleLanguage: String? = null
+
     private var waitingForBypass = false
     private var bypassDone = false
     private var activeBypassSession: BypassSession? = null
@@ -191,34 +205,7 @@ class PlayerTvFragment : Fragment() {
         )
 
         val fileName = uri.getFileName(requireContext()) ?: uri.toString()
-
-        val currentPosition = player.currentPosition
-        val currentSubtitleConfigurations =
-            player.currentMediaItem?.localConfiguration?.subtitleConfigurations?.map {
-                MediaItem.SubtitleConfiguration.Builder(it.uri)
-                    .setMimeType(it.mimeType)
-                    .setLabel(it.label)
-                    .setLanguage(it.language)
-                    .setSelectionFlags(0)
-                    .build()
-            } ?: listOf()
-        player.setMediaItem(
-            MediaItem.Builder()
-                .setUri(player.currentMediaItem?.localConfiguration?.uri)
-                .setMimeType(player.currentMediaItem?.localConfiguration?.mimeType)
-                .setSubtitleConfigurations(
-                    currentSubtitleConfigurations
-                            + MediaItem.SubtitleConfiguration.Builder(uri)
-                        .setMimeType(fileName.toSubtitleMimeType())
-                        .setLabel(fileName)
-                        .setSelectionFlags(C.SELECTION_FLAG_DEFAULT)
-                        .build()
-                )
-                .setMediaMetadata(player.mediaMetadata)
-                .build()
-        )
-        player.seekTo(currentPosition)
-        player.play()
+        applyNewSubtitle(uri, label = fileName, language = null)
     }
 
     override fun onResume() {
@@ -464,36 +451,9 @@ class PlayerTvFragment : Fragment() {
                             is PlayerViewModel.SubtitleState.SuccessDownloadingOpenSubtitle -> {
                                 val fileName =
                                     state.uri.getFileName(requireContext()) ?: state.uri.toString()
-                                val currentPosition = player.currentPosition
-                                val currentSubtitleConfigurations =
-                                    player.currentMediaItem?.localConfiguration?.subtitleConfigurations?.map {
-                                        MediaItem.SubtitleConfiguration.Builder(it.uri)
-                                            .setMimeType(it.mimeType)
-                                            .setLabel(it.label)
-                                            .setLanguage(it.language)
-                                            .setSelectionFlags(0)
-                                            .build()
-                                    } ?: listOf()
-                                player.setMediaItem(
-                                    MediaItem.Builder()
-                                        .setUri(player.currentMediaItem?.localConfiguration?.uri)
-                                        .setMimeType(player.currentMediaItem?.localConfiguration?.mimeType)
-                                        .setSubtitleConfigurations(
-                                            currentSubtitleConfigurations
-                                                    + MediaItem.SubtitleConfiguration.Builder(state.uri)
-                                                .setMimeType(fileName.toSubtitleMimeType())
-                                                .setLabel(fileName)
-                                                .setLanguage(state.subtitle.languageName)
-                                                .setSelectionFlags(C.SELECTION_FLAG_DEFAULT)
-                                                .build()
-                                        )
-                                        .setMediaMetadata(player.mediaMetadata)
-                                        .build()
-                                )
+                                applyNewSubtitle(state.uri, label = fileName, language = state.subtitle.languageName)
                                 UserPreferences.subtitleName =
                                     (state.subtitle.languageName ?: fileName).substringBefore(" ")
-                                player.seekTo(currentPosition)
-                                player.play()
                             }
 
                             is PlayerViewModel.SubtitleState.FailedDownloadingOpenSubtitle -> {
@@ -514,43 +474,14 @@ class PlayerTvFragment : Fragment() {
                             is PlayerViewModel.SubtitleState.SuccessDownloadingSubDLSubtitle -> {
                                 val fileName =
                                     state.uri.getFileName(requireContext()) ?: state.uri.toString()
-                                val currentPosition = player.currentPosition
-                                val currentSubtitleConfigurations =
-                                    player.currentMediaItem?.localConfiguration?.subtitleConfigurations?.map {
-                                        MediaItem.SubtitleConfiguration.Builder(it.uri)
-                                            .setMimeType(it.mimeType)
-                                            .setLabel(it.label)
-                                            .setLanguage(it.language)
-                                            .setSelectionFlags(0)
-                                            .build()
-                                    } ?: listOf()
-                                player.setMediaItem(
-                                    MediaItem.Builder()
-                                        .setUri(player.currentMediaItem?.localConfiguration?.uri)
-                                        .setMimeType(player.currentMediaItem?.localConfiguration?.mimeType)
-                                        .setSubtitleConfigurations(
-                                            currentSubtitleConfigurations
-                                                    + MediaItem.SubtitleConfiguration.Builder(state.uri)
-                                                .setMimeType(fileName.toSubtitleMimeType())
-                                                .setLabel(
-                                                    state.subtitle.releaseName
-                                                        ?: state.subtitle.name ?: fileName
-                                                )
-                                                .setLanguage(
-                                                    state.subtitle.lang ?: state.subtitle.language
-                                                    ?: "Unknown"
-                                                )
-                                                .setSelectionFlags(C.SELECTION_FLAG_DEFAULT)
-                                                .build()
-                                        )
-                                        .setMediaMetadata(player.mediaMetadata)
-                                        .build()
+                                applyNewSubtitle(
+                                    state.uri,
+                                    label = state.subtitle.releaseName ?: state.subtitle.name ?: fileName,
+                                    language = state.subtitle.lang ?: state.subtitle.language ?: "Unknown",
                                 )
                                 UserPreferences.subtitleName =
                                     (state.subtitle.releaseName ?: state.subtitle.name
                                     ?: fileName).substringBefore(" ")
-                                player.seekTo(currentPosition)
-                                player.play()
                             }
 
                             is PlayerViewModel.SubtitleState.FailedDownloadingSubDLSubtitle -> {
@@ -877,6 +808,9 @@ class PlayerTvFragment : Fragment() {
                 )
             }
 
+            binding.settings.setOnSubtitleTimingClickedListener {
+                showSubtitleTimingDialog()
+            }
             binding.settings.setOnOpenSubtitleSelectedListener { subtitle ->
                 viewModel.downloadSubtitle(subtitle.openSubtitle)
             }
@@ -1365,6 +1299,107 @@ class PlayerTvFragment : Fragment() {
         private fun ExoPlayer.hasReallyFinished(): Boolean {
             return this.duration > 0 &&
                     this.currentPosition >= (this.duration - UserPreferences.autoplayBuffer * 1000)
+        }
+
+        /**
+         * Loads a newly chosen subtitle (downloaded or picked locally), applying any saved
+         * per-title timing offset, and tracks it so the timing dialog can re-shift it. A picked
+         * content:// uri is copied into filesDir first so it can be shifted; if that fails the uri
+         * is used as-is and timing is unavailable for it.
+         */
+        private fun applyNewSubtitle(uri: Uri, label: String?, language: String?) {
+            if (!::player.isInitialized) return
+            val fileName = uri.getFileName(requireContext()) ?: uri.toString()
+            val file = subtitleFileFor(uri, fileName)
+            if (file != null) {
+                val offsetMs = SubtitleTimingStore.get(SubtitleTimingStore.keyFor(currentVideoTypeForUi()))
+                val applied = if (offsetMs != 0) SubtitleTimingShifter.shift(file, offsetMs) else file
+                val appliedUri = Uri.fromFile(applied)
+                applySubtitleAt(appliedUri, label, language)
+                activeSubtitleFile = file
+                activeAppliedSubtitleUri = appliedUri
+            } else {
+                applySubtitleAt(uri, label, language)
+                activeSubtitleFile = null
+                activeAppliedSubtitleUri = uri
+            }
+            activeSubtitleLabel = label
+            activeSubtitleLanguage = language
+        }
+
+        /** The filesDir file backing a file:// subtitle uri, or a copy of a picked content:// uri. */
+        private fun subtitleFileFor(uri: Uri, fileName: String): File? {
+            if (uri.scheme == "file") {
+                return uri.path?.let { File(it) }?.takeIf { it.exists() }
+            }
+            return runCatching {
+                val dest = SubtitleStorage.newFile(fileName)
+                val copied = requireContext().contentResolver.openInputStream(uri)?.use { input ->
+                    dest.outputStream().use { input.copyTo(it) }
+                    true
+                } ?: false
+                if (copied) dest else null
+            }.getOrNull()
+        }
+
+        /**
+         * Swaps the selected subtitle track to [uri] (keeping the others deselected) and resumes at
+         * the current position. When [replaceUri] is given, any existing track with that uri is
+         * dropped first, so re-applying the same subtitle at a new timing offset doesn't pile up
+         * stale copies.
+         */
+        private fun applySubtitleAt(uri: Uri, label: String?, language: String?, replaceUri: Uri? = null) {
+            if (!::player.isInitialized) return
+            val fileName = uri.getFileName(requireContext()) ?: uri.toString()
+            val currentPosition = player.currentPosition
+            val existing = player.currentMediaItem?.localConfiguration?.subtitleConfigurations
+                ?.filter { replaceUri == null || it.uri != replaceUri }
+                ?.map {
+                    MediaItem.SubtitleConfiguration.Builder(it.uri)
+                        .setMimeType(it.mimeType)
+                        .setLabel(it.label)
+                        .setLanguage(it.language)
+                        .setSelectionFlags(0)
+                        .build()
+                } ?: listOf()
+            player.setMediaItem(
+                MediaItem.Builder()
+                    .setUri(player.currentMediaItem?.localConfiguration?.uri)
+                    .setMimeType(player.currentMediaItem?.localConfiguration?.mimeType)
+                    .setSubtitleConfigurations(
+                        existing + MediaItem.SubtitleConfiguration.Builder(uri)
+                            .setMimeType(fileName.toSubtitleMimeType())
+                            .setLabel(label ?: fileName)
+                            .setLanguage(language)
+                            .setSelectionFlags(C.SELECTION_FLAG_DEFAULT)
+                            .build()
+                    )
+                    .setMediaMetadata(player.mediaMetadata)
+                    .build()
+            )
+            player.seekTo(currentPosition)
+            player.play()
+        }
+
+        private fun showSubtitleTimingDialog() {
+            val videoType = currentVideoTypeForUi()
+            SubtitleTimingMobileDialog(
+                requireContext(),
+                storeKey = SubtitleTimingStore.keyFor(videoType),
+                videoTitle = resolvePlayerTitle(videoType),
+            ) { offsetMs -> applyTimingOffset(offsetMs) }.show()
+        }
+
+        private fun applyTimingOffset(offsetMs: Int) {
+            val original = activeSubtitleFile
+            if (original == null) {
+                Toast.makeText(requireContext(), R.string.subtitle_timing_no_subtitle, Toast.LENGTH_SHORT).show()
+                return
+            }
+            val applied = if (offsetMs != 0) SubtitleTimingShifter.shift(original, offsetMs) else original
+            val appliedUri = Uri.fromFile(applied)
+            applySubtitleAt(appliedUri, activeSubtitleLabel, activeSubtitleLanguage, replaceUri = activeAppliedSubtitleUri)
+            activeAppliedSubtitleUri = appliedUri
         }
 
         private fun currentVideoTypeForUi(): Video.Type = when (val type = args.videoType) {
