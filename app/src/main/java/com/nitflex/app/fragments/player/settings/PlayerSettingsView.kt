@@ -324,6 +324,11 @@ abstract class PlayerSettingsView @JvmOverloads constructor(
         this.onLocalSubtitlesClicked = onLocalSubtitlesClicked
     }
 
+    protected var onSubtitleTimingClicked: (() -> Unit)? = null
+    fun setOnSubtitleTimingClickedListener(onSubtitleTimingClicked: () -> Unit) {
+        this.onSubtitleTimingClicked = onSubtitleTimingClicked
+    }
+
     abstract var onSubtitlesClicked: (() -> Unit)?
 
     protected var onOpenSubtitleSelected: ((Settings.Subtitle.OpenSubtitles.Subtitle) -> Unit)? = null
@@ -725,6 +730,7 @@ abstract class PlayerSettingsView @JvmOverloads constructor(
                             .sortedBy { it.language ?: it.label }
                     )
                     list.add(LocalSubtitles)
+                    list.add(SubtitleTiming)
                     list.add(OpenSubtitles)
                     // Add SubDL only if an API key is configured
                     if (UserPreferences.subdlApiKey.isNotEmpty()) {
@@ -1152,6 +1158,8 @@ abstract class PlayerSettingsView @JvmOverloads constructor(
             }
 
             data object LocalSubtitles : Subtitle()
+
+            data object SubtitleTiming : Subtitle()
 
             sealed class OpenSubtitles : Item {
 

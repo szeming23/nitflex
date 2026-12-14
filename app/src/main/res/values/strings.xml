@@ -63,6 +63,17 @@
     <string name="subtitle_title_saved">Subtitle search title saved</string>
     <string name="subtitle_title_reset_done">Reset to original title</string>
 
+    <string name="player_settings_subtitle_timing_label">Subtitle timing</string>
+    <string name="subtitle_timing_dialog_title">Subtitle timing</string>
+    <string name="subtitle_timing_hint">Positive delays the subtitles, negative shows them earlier.</string>
+    <string name="subtitle_timing_value_zero">0.00 s</string>
+    <string name="subtitle_timing_step_minus">−0.25s</string>
+    <string name="subtitle_timing_step_plus">+0.25s</string>
+    <string name="subtitle_timing_step_minus_large">−1s</string>
+    <string name="subtitle_timing_step_plus_large">+1s</string>
+    <string name="subtitle_timing_reset">Reset</string>
+    <string name="subtitle_timing_no_subtitle">Load a subtitle first</string>
+
     <string name="watch_party_title">Watch Party</string>
     <string name="watch_party_name_hint">Your display name</string>
     <string name="watch_party_name_required">Please enter a name</string>
