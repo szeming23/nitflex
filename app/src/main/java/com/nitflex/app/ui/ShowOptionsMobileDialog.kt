@@ -123,6 +123,8 @@ class ShowOptionsMobileDialog(
         binding.btnOptionShowRate.visibility = View.GONE
         // The subtitle search title is set per show; it's offered on the show page instead.
         binding.btnOptionShowSubtitleTitle.visibility = View.GONE
+        // "Finished" is tracked per movie/show, not per single episode.
+        binding.btnOptionRemoveFinished.visibility = View.GONE
 
         binding.btnOptionShowWatched.apply {
             setOnClickListener {
@@ -383,6 +385,25 @@ class ShowOptionsMobileDialog(
                 else -> View.GONE
             }
         }
+
+        binding.btnOptionRemoveFinished.apply {
+            setOnClickListener {
+                checkProviderAndRun(freshMovie) {
+                    val provider = UserPreferences.currentProvider ?: return@checkProviderAndRun
+                    val updatedMovie = freshMovie.copy().apply {
+                        merge(freshMovie)
+                        isWatched = false
+                        watchedDate = null
+                    }
+                    AppDatabase.getInstance(context).movieDao().save(updatedMovie)
+                    UserDataCache.syncMovieToCache(context, provider, updatedMovie)
+                }
+
+                hide()
+            }
+
+            visibility = if (freshMovie.isWatched) View.VISIBLE else View.GONE
+        }
     }
 
     private fun displayTvShow(tvShow: TvShow) {
@@ -457,6 +478,56 @@ class ShowOptionsMobileDialog(
         // Movie/episode-only actions are not applicable to a whole TV show.
         binding.btnOptionShowWatched.visibility = View.GONE
         binding.btnOptionEpisodeMarkAllPreviousWatched.visibility = View.GONE
-        binding.btnOptionProgramClear.visibility = View.GONE
+
+        val episodeDao = database.episodeDao()
+
+        // Remove the whole show from Continue Watching: clear every episode's in-progress
+        // watch history and mark the show as no longer being watched.
+        binding.btnOptionProgramClear.apply {
+            setOnClickListener {
+                checkProviderAndRun(freshTvShow) {
+                    val provider = UserPreferences.currentProvider ?: return@checkProviderAndRun
+                    episodeDao.getByTvShowId(freshTvShow.id)
+                        .filter { it.watchHistory != null }
+                        .forEach { ep ->
+                            episodeDao.save(ep.copy().apply {
+                                merge(ep)
+                                watchHistory = null
+                            })
+                            UserDataCache.removeEpisodeFromContinueWatching(context, provider, ep.id)
+                        }
+                    database.tvShowDao().save(freshTvShow.copy().apply {
+                        merge(freshTvShow)
+                        isWatching = false
+                    })
+                    UserDataNotifier.notifyChanged()
+                }
+
+                hide()
+            }
+
+            visibility = if (episodeDao.hasAnyWatchHistoryForTvShow(freshTvShow.id)) {
+                View.VISIBLE
+            } else {
+                View.GONE
+            }
+        }
+
+        // Remove the show from Finished: clear the watched flag on its episodes so it no
+        // longer qualifies as finished.
+        binding.btnOptionRemoveFinished.apply {
+            setOnClickListener {
+                checkProviderAndRun(freshTvShow) {
+                    episodeDao.clearWatchedForTvShow(freshTvShow.id)
+                    UserDataNotifier.notifyChanged()
+                }
+
+                hide()
+            }
+
+            val isFinished = episodeDao.hasAnyWatchedEpisodeForTvShow(freshTvShow.id) &&
+                !episodeDao.hasAnyWatchHistoryForTvShow(freshTvShow.id)
+            visibility = if (isFinished) View.VISIBLE else View.GONE
+        }
     }
 }

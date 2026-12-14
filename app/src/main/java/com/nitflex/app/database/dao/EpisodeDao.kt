@@ -65,6 +65,28 @@ interface EpisodeDao {
     @Query("SELECT COUNT(id) > 0 FROM episodes WHERE tvShow = :tvShowId AND lastEngagementTimeUtcMillis IS NOT NULL")
     fun hasAnyWatchHistoryForTvShow(tvShowId: String): Boolean
 
+    @Query("SELECT COUNT(id) > 0 FROM episodes WHERE tvShow = :tvShowId AND isWatched = 1")
+    fun hasAnyWatchedEpisodeForTvShow(tvShowId: String): Boolean
+
+    // TV shows that are "finished": they have at least one watched episode and no
+    // episode currently in progress (so they are not in Continue Watching).
+    @Query(
+        """
+        SELECT DISTINCT tvShow
+        FROM episodes
+        WHERE tvShow IS NOT NULL
+          AND isWatched = 1
+          AND tvShow NOT IN (
+              SELECT tvShow FROM episodes
+              WHERE tvShow IS NOT NULL AND lastEngagementTimeUtcMillis IS NOT NULL
+          )
+        """
+    )
+    fun getFinishedTvShowIds(): Flow<List<String>>
+
+    @Query("UPDATE episodes SET isWatched = 0, watchedDate = NULL WHERE tvShow = :tvShowId")
+    fun clearWatchedForTvShow(tvShowId: String)
+
     @Query("SELECT * FROM episodes WHERE tvShow = :tvShowId ORDER BY season, number")
     fun getByTvShowId(tvShowId: String): List<Episode>
 

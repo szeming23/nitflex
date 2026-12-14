@@ -31,6 +31,14 @@ object SubtitleStorage {
         runCatching { dir.listFiles()?.forEach { it.delete() } }
     }
 
+    /** Deletes all stored subtitle files right now (used by the manual cache-clear screen). */
+    fun clearAll() = init()
+
+    /** Total size in bytes of the stored subtitle files. */
+    fun dirSize(): Long = runCatching {
+        dir.listFiles()?.sumOf { if (it.isFile) it.length() else 0L } ?: 0L
+    }.getOrDefault(0L)
+
     /**
      * A fresh, uniquely-named file for a subtitle. The original name is kept (sanitised) so the
      * extension survives for mime-type detection.

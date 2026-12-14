@@ -43,6 +43,7 @@
 
     <string name="my_list_watchlist">Watchlist</string>
     <string name="my_list_continue">Continue</string>
+    <string name="my_list_finished">Finished</string>
     <string name="my_list_reviewed">Reviewed</string>
     <string name="my_list_empty">Your list is empty.\nTap the heart on a movie or show to add it to your Watchlist.</string>
 
@@ -73,6 +74,22 @@
     <string name="subtitle_timing_step_plus_large">+1s</string>
     <string name="subtitle_timing_reset">Reset</string>
     <string name="subtitle_timing_no_subtitle">Load a subtitle first</string>
+
+    <string name="settings_storage_category">Storage</string>
+    <string name="settings_clear_cache_title">Clear cache</string>
+    <string name="settings_clear_cache_summary">Free up space by clearing cached data</string>
+    <string name="settings_clear_cache_dialog_title">Clear cache</string>
+    <string name="cache_category_images">Image cache (%1$s)</string>
+    <string name="cache_category_temp">Temporary &amp; web cache (%1$s)</string>
+    <string name="cache_category_subtitles">Downloaded subtitle files (%1$s)</string>
+    <string name="settings_clear_cache_subtitle_settings">Saved subtitle titles &amp; timing…</string>
+    <string name="settings_clear_cache_selected">Clear selected</string>
+    <string name="settings_clear_cache_done">Cache cleared</string>
+    <string name="settings_clear_cache_nothing">Nothing selected</string>
+    <string name="subtitle_settings_dialog_title">Saved subtitle titles &amp; timing</string>
+    <string name="subtitle_settings_select_all">Select all</string>
+    <string name="subtitle_settings_empty">No saved subtitle titles or timing</string>
+    <string name="subtitle_settings_cleared">Cleared saved subtitle settings</string>
 
     <string name="watch_party_title">Watch Party</string>
     <string name="watch_party_name_hint">Your display name</string>
@@ -124,6 +141,7 @@
     <string name="option_show_mark_all_previous_unwatched">Mark as unwatched until here</string>
     <string name="option_show_unwatched">Mark as unwatched</string>
     <string name="option_clear_program">Remove from Continue Watching</string>
+    <string name="option_remove_finished">Remove from Finished</string>
     <string name="option_cancel">Cancel</string>
 
     <string name="episode_item_info">S%d E%d • %s</string>

@@ -46,4 +46,11 @@ object SubtitleTitleStore {
     fun clear(key: String) {
         prefs.edit { remove(key) }
     }
+
+    /** All keys with a saved override (used by the cache-clear by-title picker). */
+    fun allKeys(): Set<String> = prefs.all.keys.toSet()
+
+    fun clearAll() {
+        prefs.edit { clear() }
+    }
 }

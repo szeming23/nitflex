@@ -52,4 +52,11 @@ object SubtitleTimingStore {
     fun clear(key: String) {
         prefs.edit { remove(key) }
     }
+
+    /** All keys with a saved offset (used by the cache-clear by-title picker). */
+    fun allKeys(): Set<String> = prefs.all.keys.toSet()
+
+    fun clearAll() {
+        prefs.edit { clear() }
+    }
 }
