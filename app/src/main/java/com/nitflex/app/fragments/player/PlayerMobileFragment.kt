@@ -76,7 +76,6 @@ import com.nitflex.app.utils.setMediaServers
 import com.nitflex.app.utils.toSubtitleMimeType
 import com.nitflex.app.utils.viewModelsFactory
 import kotlinx.coroutines.launch
-import java.io.File
 import java.util.Calendar
 import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Duration.Companion.seconds
