@@ -13,6 +13,7 @@ import com.nitflex.app.utils.EpisodeManager
 import com.nitflex.app.utils.OpenSubtitles
 import com.nitflex.app.utils.SubtitleTitleStore
 import com.nitflex.app.utils.TmdbUtils
+import com.nitflex.app.utils.SubtitleLanguage
 import com.nitflex.app.utils.UserPreferences
 import com.nitflex.app.utils.format
 import kotlinx.coroutines.Dispatchers
@@ -107,7 +108,7 @@ class PlayerViewModel(
         videoIsReady = false
         autoEnglishApplied = false
         userPickedSubtitle = false
-        pendingAutoEnglish = null
+        pendingAutoPreferred = null
         _state.emit(State.LoadingServers)
         try {
             val servers = UserPreferences.currentProvider!!.getServers(id, videoType)
@@ -221,7 +222,7 @@ class PlayerViewModel(
             // A real playable video is now on screen; apply the auto English subtitle if
             // its search already finished.
             videoIsReady = true
-            maybeApplyAutoEnglishSubtitle()
+            maybeApplyAutoPreferredSubtitle()
         } catch (e: Exception) {
             Log.e("PlayerViewModel", "Errore estrazione video: ", e)
             _state.emit(State.FailedLoadingVideo(e, server))
@@ -244,13 +245,17 @@ class PlayerViewModel(
         // searches below (the TMDb lookup would otherwise run twice).
         val queries = subtitleSearchTitles(videoType)
 
+        // The user's preferred subtitle languages (defaults to English). Drives the explicit
+        // per-language searches below and which track auto-enables.
+        val preferredLanguages = SubtitleLanguage.forCanonicals(UserPreferences.subtitleLanguages)
+
         launch {
             try {
                 Log.d("PlayerViewModel", "Inizio ricerca OpenSubtitles")
 
-                // Run a general (all-language) search for the picker AND an explicit
-                // English-only search, then merge + de-duplicate. Scoping to English surfaces
-                // English tracks that a mixed-language result set can crowd out or omit.
+                // Run a general (all-language) search for the picker AND an explicit search
+                // for each preferred language, then merge + de-duplicate. Scoping to a language
+                // surfaces tracks that a mixed-language result set can crowd out or omit.
                 // Prefer the IMDb id (language-independent) and also try each title variant.
                 val results = mutableListOf<OpenSubtitles.Subtitle>()
                 // Resilient per call: one failing request must not wipe out the others.
@@ -258,17 +263,21 @@ class PlayerViewModel(
                     results += runCatching {
                         OpenSubtitles.search(imdbId = imdbId, season = season, episode = episode)
                     }.getOrDefault(emptyList())
-                    results += runCatching {
-                        OpenSubtitles.search(imdbId = imdbId, season = season, episode = episode, subLanguageId = "eng")
-                    }.getOrDefault(emptyList())
+                    for (lang in preferredLanguages) {
+                        results += runCatching {
+                            OpenSubtitles.search(imdbId = imdbId, season = season, episode = episode, subLanguageId = lang.canonical)
+                        }.getOrDefault(emptyList())
+                    }
                 }
                 for (q in queries) {
                     results += runCatching {
                         OpenSubtitles.search(query = q, season = season, episode = episode)
                     }.getOrDefault(emptyList())
-                    results += runCatching {
-                        OpenSubtitles.search(query = q, season = season, episode = episode, subLanguageId = "eng")
-                    }.getOrDefault(emptyList())
+                    for (lang in preferredLanguages) {
+                        results += runCatching {
+                            OpenSubtitles.search(query = q, season = season, episode = episode, subLanguageId = lang.canonical)
+                        }.getOrDefault(emptyList())
+                    }
                 }
 
                 val subtitles = results
@@ -278,12 +287,18 @@ class PlayerViewModel(
                 Log.d("PlayerViewModel", "Ricerca OpenSubtitles completata: ${subtitles.size} risultati")
                 _subtitleState.emit(SubtitleState.SuccessOpenSubtitles(subtitles))
 
-                // Remember the best English track (most downloaded) so it can be enabled
-                // automatically once the video is ready.
-                pendingAutoEnglish = subtitles
-                    .filter { it.isEnglish() }
-                    .maxByOrNull { it.subDownloadsCnt?.toIntOrNull() ?: 0 }
-                maybeApplyAutoEnglishSubtitle()
+                // Remember the best preferred-language track (most downloaded) so it can be
+                // enabled automatically once the video is ready. English wins ties when it's
+                // among the preferred languages; otherwise the most-downloaded match.
+                val preferEnglish = preferredLanguages.contains(SubtitleLanguage.ENGLISH)
+                pendingAutoPreferred = subtitles
+                    .filter { it.matchesPreferred(preferredLanguages) }
+                    .sortedWith(
+                        compareByDescending<OpenSubtitles.Subtitle> { preferEnglish && it.isEnglish() }
+                            .thenByDescending { it.subDownloadsCnt?.toIntOrNull() ?: 0 }
+                    )
+                    .firstOrNull()
+                maybeApplyAutoPreferredSubtitle()
             } catch (e: Exception) {
                 Log.e("PlayerViewModel", "Errore OpenSubtitles: ", e)
                 _subtitleState.emit(SubtitleState.FailedOpenSubtitles(e))
@@ -295,9 +310,9 @@ class PlayerViewModel(
                 Log.d("PlayerViewModel", "Inizio ricerca SubDL")
                 val type = if (videoType is Video.Type.Episode) "tv" else "movie"
 
-                // Search each title variant (SubDL has no IMDb-id param), explicitly asking
-                // for English subtitles (previously no language was requested, so English was
-                // often missing).
+                // Search each title variant (SubDL has no IMDb-id param), explicitly asking for
+                // the preferred languages (SubDL accepts a comma-separated list).
+                val subdlLanguages = preferredLanguages.joinToString(",") { it.subdl }
                 val subtitles = queries
                     .flatMap { q ->
                         SubDL.search(
@@ -305,7 +320,7 @@ class PlayerViewModel(
                             seasonNumber = season,
                             episodeNumber = episode,
                             type = type,
-                            languages = "EN",
+                            languages = subdlLanguages,
                         )
                     }
                     .distinctBy { it.url ?: (it.releaseName ?: it.name) }
@@ -431,19 +446,19 @@ class PlayerViewModel(
     private var videoIsReady = false
     private var autoEnglishApplied = false
     private var userPickedSubtitle = false
-    private var pendingAutoEnglish: OpenSubtitles.Subtitle? = null
+    private var pendingAutoPreferred: OpenSubtitles.Subtitle? = null
 
     /**
-     * Enables the best English subtitle automatically once both the video is playable and
-     * the OpenSubtitles search has produced an English result. Skipped if the user has
-     * already chosen a subtitle for this content, or if it was already applied.
+     * Enables the best preferred-language subtitle automatically once both the video is
+     * playable and the OpenSubtitles search has produced a matching result. Skipped if the
+     * user has already chosen a subtitle for this content, or if it was already applied.
      */
-    private fun maybeApplyAutoEnglishSubtitle() {
+    private fun maybeApplyAutoPreferredSubtitle() {
         if (!videoIsReady) return
         if (autoEnglishApplied || userPickedSubtitle) return
-        val subtitle = pendingAutoEnglish ?: return
+        val subtitle = pendingAutoPreferred ?: return
         autoEnglishApplied = true
-        Log.i("NitflexES", "[AUTO SUBS] -> Enabling English subtitle: ${subtitle.subFileName}")
+        Log.i("NitflexES", "[AUTO SUBS] -> Enabling subtitle: ${subtitle.subFileName}")
         downloadSubtitle(subtitle, isAuto = true)
     }
 
@@ -451,6 +466,15 @@ class PlayerViewModel(
         return languageName?.equals("English", ignoreCase = true) == true ||
                 subLanguageID?.equals("eng", ignoreCase = true) == true ||
                 iso639?.equals("en", ignoreCase = true) == true
+    }
+
+    /** True if this subtitle's language is one of the given preferred languages. */
+    private fun OpenSubtitles.Subtitle.matchesPreferred(languages: List<SubtitleLanguage>): Boolean {
+        return languages.any { lang ->
+            languageName?.equals(lang.displayName, ignoreCase = true) == true ||
+                subLanguageID?.equals(lang.canonical, ignoreCase = true) == true ||
+                iso639?.equals(lang.iso1, ignoreCase = true) == true
+        }
     }
 
     fun reloadServersAfterBypass() {

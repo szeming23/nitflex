@@ -169,6 +169,12 @@
                 android:summary="@string/settings_server_voe_summary"
                 android:defaultValue="true"
                 app:iconSpaceReserved="false" />
+
+            <MultiSelectListPreference
+                android:key="SUBTITLE_LANGUAGES"
+                android:title="@string/settings_subtitle_languages_title"
+                android:summary="@string/settings_subtitle_languages_summary"
+                app:iconSpaceReserved="false" />
         </PreferenceCategory>
     </PreferenceScreen>
 
