@@ -209,7 +209,10 @@ class BackupRestoreManager(
 
             // App settings (v5+). Backward compatible: older backups simply omit this.
             obj.optJSONObject("settings")?.optJSONArray("subtitleLanguages")?.let { arr ->
-                val langs = (0 until arr.length()).mapNotNull { arr.optStringOrNull(it) }.toSet()
+                val langs = (0 until arr.length())
+                    .map { arr.optString(it) }
+                    .filter { it.isNotBlank() }
+                    .toSet()
                 if (langs.isNotEmpty()) {
                     UserPreferences.subtitleLanguages = langs
                     Log.d(TAG, "IMPORT: subtitle languages = $langs")
