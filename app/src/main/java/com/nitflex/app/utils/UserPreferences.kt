@@ -338,6 +338,18 @@ object UserPreferences {
     var subtitleName: String?
         get() = Key.SUBTITLE_NAME.getString()
         set(value) = Key.SUBTITLE_NAME.setString(value)
+
+    /**
+     * Preferred subtitle languages (canonical ids, see [SubtitleLanguage]) used to drive
+     * subtitle search and auto-enable. Defaults to English; never stored empty.
+     */
+    var subtitleLanguages: Set<String>
+        get() = Key.SUBTITLE_LANGUAGES.getStringSet()?.takeIf { it.isNotEmpty() }
+            ?: setOf(SubtitleLanguage.DEFAULT.canonical)
+        set(value) {
+            val clean = value.ifEmpty { setOf(SubtitleLanguage.DEFAULT.canonical) }
+            Key.SUBTITLE_LANGUAGES.setStringSet(clean)
+        }
     var streamingcommunityDomain: String
         get() {
             if (!::prefs.isInitialized) {
@@ -458,6 +470,7 @@ object UserPreferences {
         SCREEN_PADDING_Y,
         QUALITY_HEIGHT,
         SUBTITLE_NAME,
+        SUBTITLE_LANGUAGES,
         STREAMINGCOMMUNITY_DOMAIN,
         CUEVANA_DOMAIN,
         POSEIDON_DOMAIN,

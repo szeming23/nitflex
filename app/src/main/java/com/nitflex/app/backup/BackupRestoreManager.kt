@@ -15,6 +15,7 @@ import com.nitflex.app.models.TvShow
 import com.nitflex.app.models.WatchItem
 import com.nitflex.app.providers.Provider
 import com.nitflex.app.utils.UserDataCache
+import com.nitflex.app.utils.UserPreferences
 import kotlinx.coroutines.flow.first
 import org.json.JSONArray
 import org.json.JSONObject
@@ -82,8 +83,14 @@ class BackupRestoreManager(
     fun exportUserData(): String? {
         return try {
             val root = JSONObject()
-            root.put("version", 4) // Versione aumentata per includere le stagioni
+            root.put("version", 5) // v5: app settings block (subtitle languages)
             root.put("exportedAt", System.currentTimeMillis())
+
+            // App settings worth restoring across devices (no API keys / secrets here).
+            val settingsObj = JSONObject().apply {
+                put("subtitleLanguages", JSONArray(UserPreferences.subtitleLanguages.toList()))
+            }
+            root.put("settings", settingsObj)
 
             val providersArray = JSONArray()
             for (p in providers) {
@@ -199,6 +206,15 @@ class BackupRestoreManager(
             val backupVersion = obj.optInt("version", 1)
 
             Log.d(TAG, "Starting import from version $backupVersion for ${providersArray.length()} providers")
+
+            // App settings (v5+). Backward compatible: older backups simply omit this.
+            obj.optJSONObject("settings")?.optJSONArray("subtitleLanguages")?.let { arr ->
+                val langs = (0 until arr.length()).mapNotNull { arr.optStringOrNull(it) }.toSet()
+                if (langs.isNotEmpty()) {
+                    UserPreferences.subtitleLanguages = langs
+                    Log.d(TAG, "IMPORT: subtitle languages = $langs")
+                }
+            }
 
             for (i in 0 until providersArray.length()) {
                 val providerObj = providersArray.optJSONObject(i) ?: continue

@@ -53,6 +53,8 @@ import com.nitflex.app.models.Video
 import com.nitflex.app.ui.SpacingItemDecoration
 import com.nitflex.app.ui.ShowOptionsMobileDialog
 import com.nitflex.app.ui.ShowOptionsTvDialog
+import com.nitflex.app.ui.SubtitleTitleMobileDialog
+import com.nitflex.app.utils.SubtitleTitleStore
 import com.nitflex.app.utils.UserPreferences
 import com.nitflex.app.utils.format
 import com.nitflex.app.utils.toActivity
@@ -617,6 +619,14 @@ class TvShowViewHolder(
             setImageDrawable(
                 ContextCompat.getDrawable(context, tvShow.isFavorite.drawable())
             )
+        }
+
+        binding.btnTvShowSubtitleTitle.setOnClickListener {
+            SubtitleTitleMobileDialog(
+                context,
+                SubtitleTitleStore.keyForTvShow(tvShow.id),
+                tvShow.title,
+            ).show()
         }
     }
 

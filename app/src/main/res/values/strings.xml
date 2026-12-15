@@ -63,6 +63,8 @@
     <string name="subtitle_title_reset">Reset to original</string>
     <string name="subtitle_title_saved">Subtitle search title saved</string>
     <string name="subtitle_title_reset_done">Reset to original title</string>
+    <string name="settings_subtitle_languages_title">Subtitle languages</string>
+    <string name="settings_subtitle_languages_summary">Languages to search for and auto-enable</string>
 
     <string name="player_settings_subtitle_timing_label">Subtitle timing</string>
     <string name="subtitle_timing_dialog_title">Subtitle timing</string>

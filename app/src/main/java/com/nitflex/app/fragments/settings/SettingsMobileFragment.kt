@@ -20,6 +20,7 @@ import androidx.constraintlayout.widget.Group
 import androidx.lifecycle.lifecycleScope
 import androidx.preference.EditTextPreference
 import androidx.preference.ListPreference
+import androidx.preference.MultiSelectListPreference
 import androidx.preference.Preference
 import androidx.preference.PreferenceCategory
 import androidx.preference.PreferenceFragmentCompat
@@ -43,6 +44,7 @@ import com.nitflex.app.providers.TmdbProvider
 import android.text.format.Formatter
 import com.nitflex.app.utils.AppLanguageManager
 import com.nitflex.app.utils.CacheUtils
+import com.nitflex.app.utils.SubtitleLanguage
 import com.nitflex.app.utils.DnsResolver
 import com.nitflex.app.utils.ProviderChangeNotifier
 import com.nitflex.app.utils.SubtitleTimingStore
@@ -781,6 +783,33 @@ class SettingsMobileFragment : PreferenceFragmentCompat() {
         findPreference<Preference>("p_clear_cache")?.setOnPreferenceClickListener {
             showClearCacheDialog()
             true
+        }
+
+        setupSubtitleLanguagesPreference()
+    }
+
+    private fun setupSubtitleLanguagesPreference() {
+        findPreference<MultiSelectListPreference>("SUBTITLE_LANGUAGES")?.apply {
+            val languages = SubtitleLanguage.sortedByName
+            entries = languages.map { it.displayName }.toTypedArray()
+            entryValues = languages.map { it.canonical }.toTypedArray()
+            // Source of truth is UserPreferences (its own prefs file), so seed the widget
+            // from it and write back on change.
+            values = UserPreferences.subtitleLanguages.toSet()
+            summaryProvider = Preference.SummaryProvider<MultiSelectListPreference> { pref ->
+                SubtitleLanguage.forCanonicals(pref.values)
+                    .sortedBy { it.displayName }
+                    .joinToString(", ") { it.displayName }
+            }
+            setOnPreferenceChangeListener { _, newValue ->
+                @Suppress("UNCHECKED_CAST")
+                val selected = (newValue as? Set<String>).orEmpty()
+                // Never persist empty: fall back to English so search always has a language.
+                UserPreferences.subtitleLanguages = selected.ifEmpty {
+                    setOf(SubtitleLanguage.DEFAULT.canonical)
+                }
+                true
+            }
         }
     }
 

@@ -73,6 +73,8 @@ import com.nitflex.app.models.Video
 import com.nitflex.app.ui.ShowOptionsMobileDialog
 import com.nitflex.app.ui.ShowOptionsTvDialog
 import com.nitflex.app.ui.SpacingItemDecoration
+import com.nitflex.app.ui.SubtitleTitleMobileDialog
+import com.nitflex.app.utils.SubtitleTitleStore
 import com.nitflex.app.utils.dp
 import androidx.preference.Preference
 import com.nitflex.app.utils.format
@@ -759,6 +761,14 @@ class MovieViewHolder(
             setImageDrawable(
                 ContextCompat.getDrawable(context, movie.isFavorite.drawable())
             )
+        }
+
+        binding.btnMovieSubtitleTitle.setOnClickListener {
+            SubtitleTitleMobileDialog(
+                context,
+                SubtitleTitleStore.keyForMovie(movie.id),
+                movie.title,
+            ).show()
         }
     }
 
