@@ -6,7 +6,9 @@ import com.nitflex.app.adapters.AppAdapter
 import com.nitflex.app.database.AppDatabase
 import com.nitflex.app.models.Category
 import com.nitflex.app.ui.UserDataNotifier
+import com.nitflex.app.utils.FinishedStore
 import com.nitflex.app.utils.ProviderChangeNotifier
+import com.nitflex.app.utils.UserPreferences
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -44,8 +46,17 @@ class MyListViewModel(private val database: AppDatabase) : ViewModel() {
             if (continueTvShowIds.isEmpty()) emptyList()
             else database.tvShowDao().getByIds(continueTvShowIds).first()
 
-        val finishedMovies = database.movieDao().getWatchedMovies().first()
-        val finishedTvShowIds = database.episodeDao().getFinishedTvShowIds().first()
+        val provider = UserPreferences.currentProvider?.name
+        val finishedEntries = provider?.let { FinishedStore.entries(it) } ?: emptySet()
+        val finishedMovieIds = finishedEntries
+            .filter { it.startsWith("movie:") }
+            .map { it.removePrefix("movie:") }
+        val finishedTvShowIds = finishedEntries
+            .filter { it.startsWith("tvshow:") }
+            .map { it.removePrefix("tvshow:") }
+        val finishedMovies =
+            if (finishedMovieIds.isEmpty()) emptyList()
+            else database.movieDao().getByIds(finishedMovieIds).first()
         val finishedTvShows =
             if (finishedTvShowIds.isEmpty()) emptyList()
             else database.tvShowDao().getByIds(finishedTvShowIds).first()
