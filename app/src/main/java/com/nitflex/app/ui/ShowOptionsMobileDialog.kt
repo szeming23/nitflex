@@ -386,23 +386,36 @@ class ShowOptionsMobileDialog(
             }
         }
 
+        // Manual Finished list: add/remove this movie from the user-curated "Finished" row.
         binding.btnOptionRemoveFinished.apply {
+            val entry = FinishedStore.movieEntry(freshMovie.id)
+
             setOnClickListener {
                 checkProviderAndRun(freshMovie) {
                     val provider = UserPreferences.currentProvider ?: return@checkProviderAndRun
-                    val updatedMovie = freshMovie.copy().apply {
-                        merge(freshMovie)
-                        isWatched = false
-                        watchedDate = null
+                    if (FinishedStore.contains(provider.name, entry)) {
+                        FinishedStore.remove(provider.name, entry)
+                    } else {
+                        // Persist the row so My List can resolve it later via getByIds.
+                        AppDatabase.getInstance(context).movieDao().save(freshMovie.copy().apply {
+                            merge(freshMovie)
+                        })
+                        FinishedStore.add(provider.name, entry)
                     }
-                    AppDatabase.getInstance(context).movieDao().save(updatedMovie)
-                    UserDataCache.syncMovieToCache(context, provider, updatedMovie)
+                    UserDataNotifier.notifyChanged()
                 }
 
                 hide()
             }
 
-            visibility = if (freshMovie.isWatched) View.VISIBLE else View.GONE
+            val provider = UserPreferences.currentProvider
+            val inFinished = provider != null && FinishedStore.contains(provider.name, entry)
+            text = if (inFinished) {
+                context.getString(R.string.option_remove_finished)
+            } else {
+                context.getString(R.string.option_add_finished)
+            }
+            visibility = View.VISIBLE
         }
     }
 
@@ -513,21 +526,36 @@ class ShowOptionsMobileDialog(
             }
         }
 
-        // Remove the show from Finished: clear the watched flag on its episodes so it no
-        // longer qualifies as finished.
+        // Manual Finished list: add/remove this show from the user-curated "Finished" row.
         binding.btnOptionRemoveFinished.apply {
+            val entry = FinishedStore.tvShowEntry(freshTvShow.id)
+
             setOnClickListener {
                 checkProviderAndRun(freshTvShow) {
-                    episodeDao.clearWatchedForTvShow(freshTvShow.id)
+                    val provider = UserPreferences.currentProvider ?: return@checkProviderAndRun
+                    if (FinishedStore.contains(provider.name, entry)) {
+                        FinishedStore.remove(provider.name, entry)
+                    } else {
+                        // Persist the row so My List can resolve it later via getByIds.
+                        database.tvShowDao().save(freshTvShow.copy().apply {
+                            merge(freshTvShow)
+                        })
+                        FinishedStore.add(provider.name, entry)
+                    }
                     UserDataNotifier.notifyChanged()
                 }
 
                 hide()
             }
 
-            val isFinished = episodeDao.hasAnyWatchedEpisodeForTvShow(freshTvShow.id) &&
-                !episodeDao.hasAnyWatchHistoryForTvShow(freshTvShow.id)
-            visibility = if (isFinished) View.VISIBLE else View.GONE
+            val provider = UserPreferences.currentProvider
+            val inFinished = provider != null && FinishedStore.contains(provider.name, entry)
+            text = if (inFinished) {
+                context.getString(R.string.option_remove_finished)
+            } else {
+                context.getString(R.string.option_add_finished)
+            }
+            visibility = View.VISIBLE
         }
     }
 }

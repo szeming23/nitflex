@@ -39,9 +39,6 @@ interface MovieDao {
     @Query("SELECT * FROM movies WHERE userRating IS NOT NULL ORDER BY userRating DESC, title ASC")
     fun getReviewed(): Flow<List<Movie>>
 
-    @Query("SELECT * FROM movies WHERE isWatched = 1 ORDER BY title ASC")
-    fun getWatchedMovies(): Flow<List<Movie>>
-
     @Query("UPDATE movies SET userRating = :rating, userReview = :review WHERE id = :id")
     fun setReview(id: String, rating: Int?, review: String?)
 
