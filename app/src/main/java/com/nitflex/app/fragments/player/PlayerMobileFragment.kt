@@ -644,6 +644,9 @@ class PlayerMobileFragment : Fragment() {
         }
         binding.pvPlayer.resizeMode = UserPreferences.playerResize.resizeMode
         binding.pvPlayer.subtitleView?.apply {
+            // Keep embedded styling (e.g. ASS colors/positioning) but ignore its embedded
+            // font sizes so the user's chosen subtitle size is honored on every format.
+            setApplyEmbeddedFontSizes(false)
             setFractionalTextSize(SubtitleView.DEFAULT_TEXT_SIZE_FRACTION * UserPreferences.captionTextSize)
             setStyle(UserPreferences.captionStyle)
             setPadding(0, 0, 0, UserPreferences.captionMargin.dp(context))
