@@ -302,9 +302,24 @@ fun String.toSubtitleMimeType(): String {
         endsWith("vtt", true) -> MimeTypes.TEXT_VTT
         endsWith("srt", true) -> MimeTypes.APPLICATION_SUBRIP
         endsWith("ass", true) || endsWith("ssa", true) -> MimeTypes.TEXT_SSA
-        endsWith("xml", true) || endsWith("ttml", true) -> MimeTypes.APPLICATION_TTML
+        endsWith("xml", true) || endsWith("ttml", true) || endsWith("dfxp", true) -> MimeTypes.APPLICATION_TTML
         else -> MimeTypes.APPLICATION_SUBRIP
     }
+}
+
+/** Subtitle file extensions the player can actually render (see [toSubtitleMimeType]). */
+val RENDERABLE_SUBTITLE_EXTENSIONS = setOf("srt", "vtt", "ass", "ssa", "ttml", "xml", "dfxp")
+
+/**
+ * Whether a subtitle filename or format token (e.g. "Movie.ass" or "ass") names a format
+ * the player can render. A blank/extension-less value is kept (treated as renderable),
+ * since it falls back to SubRip and may genuinely be SubRip.
+ */
+fun subtitleFormatRenderable(fileNameOrFormat: String?): Boolean {
+    val token = fileNameOrFormat?.trim().orEmpty()
+    if (token.isEmpty()) return true
+    val ext = (if ('.' in token) token.substringAfterLast('.') else token).lowercase()
+    return ext.isEmpty() || ext in RENDERABLE_SUBTITLE_EXTENSIONS
 }
 
 inline fun <reified T : Enum<T>> T.next(): T {
