@@ -16,6 +16,7 @@ import com.nitflex.app.utils.TmdbUtils
 import com.nitflex.app.utils.SubtitleLanguage
 import com.nitflex.app.utils.UserPreferences
 import com.nitflex.app.utils.format
+import com.nitflex.app.utils.subtitleFormatRenderable
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
@@ -282,6 +283,11 @@ class PlayerViewModel(
 
                 val subtitles = results
                     .distinctBy { it.idSubtitleFile ?: it.subDownloadLink }
+                    // Drop formats the player can't render (e.g. .sub, .smi) so the user
+                    // isn't offered a subtitle that would silently show nothing.
+                    .filter {
+                        subtitleFormatRenderable(it.subFormat?.takeIf { f -> f.isNotBlank() } ?: it.subFileName)
+                    }
                     .sortedWith(compareBy({ it.languageName }, { it.subDownloadsCnt }))
 
                 Log.d("PlayerViewModel", "Ricerca OpenSubtitles completata: ${subtitles.size} risultati")
